@@ -10,7 +10,6 @@ jobs:
   crew-checks:
     name: Crew Typecheck & Unit Tests
     runs-on: ubuntu-latest
-    if: hashFiles('crew/package-lock.json') != ''
     defaults:
       run:
         working-directory: crew
