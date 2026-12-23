@@ -47,7 +47,7 @@ describe("B4 real process kill, checkpoint resume, corruption & idempotency", ()
     const pid1 = await new Promise<number>((resolve, reject) => {
       const child = spawn(
         process.execPath,
-        [tsxCliPath, workerScript, "start", runId, stateRoot, basePolicy],
+        ["--import", import.meta.resolve("tsx"), workerScript, "start", runId, stateRoot, basePolicy],
         {
           cwd: repoRoot,
           env: { ...process.env, RP_TEST_CRASH_AT: "verification" },
@@ -58,17 +58,25 @@ describe("B4 real process kill, checkpoint resume, corruption & idempotency", ()
       let buf = "";
       child.stdout.on("data", (chunk: Buffer) => {
         buf += chunk.toString("utf8");
-        if (buf.includes("READY_FOR_KILL:verification:")) {
-          const matchedPid = Number(buf.split("READY_FOR_KILL:verification:")[1]?.trim());
-          child.kill("SIGKILL");
-          resolve(matchedPid);
+        const match = /^READY_FOR_KILL:verification:(\d+)\r?\n/m.exec(buf);
+        if (match) {
+          if (Number(match[1]) !== child.pid) {
+            child.kill("SIGKILL");
+            reject(new Error(`Worker 1 reported an unexpected PID: ${match[1]}`));
+            return;
+          }
+          if (!child.killed && !child.kill("SIGKILL")) {
+            reject(new Error("Could not send SIGKILL to worker 1"));
+          }
         }
       });
       child.on("error", reject);
-      child.on("close", (code) => {
-        if (!buf.includes("READY_FOR_KILL")) {
-          reject(new Error(`Worker 1 exited early (code=${String(code)}): ${buf}`));
+      child.on("close", (code, signal) => {
+        if (signal !== "SIGKILL" || !child.killed || child.pid === undefined) {
+          reject(new Error(`Worker 1 exited unexpectedly (code=${code}, signal=${signal}): ${buf}`));
+          return;
         }
+        resolve(child.pid);
       });
     });
 
@@ -84,7 +92,7 @@ describe("B4 real process kill, checkpoint resume, corruption & idempotency", ()
     const result2 = await new Promise<Record<string, unknown>>((resolve, reject) => {
       const child = spawn(
         process.execPath,
-        [tsxCliPath, workerScript, "resume", runId, stateRoot, basePolicy],
+        ["--import", import.meta.resolve("tsx"), workerScript, "resume", runId, stateRoot, basePolicy],
         {
           cwd: repoRoot,
           env: { ...process.env },

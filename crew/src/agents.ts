@@ -1,3 +1,4 @@
+import { createProviderFromModel } from "@future-agi/omega-core";
 import { agent, createOmega } from "@future-agi/omega-sdk";
 import type { CheckMatchResult, CheckMismatchResult, ErrorResult } from "./contract.js";
 import { redactText } from "./contract.js";
@@ -282,8 +283,11 @@ export function createLiveOmegaDiagnosisRunner(): DiagnosisRunner {
     );
   }
 
-  const { investigator, repairCoordinator } = createRestoreProofOmegaAgents(detected.model);
+  const model = detected.model.replace(/^([^:/]+)\//, "$1:");
+  const provider = createProviderFromModel(model);
+  const { investigator, repairCoordinator } = createRestoreProofOmegaAgents(model);
   const app = createOmega({
+    providers: [provider],
     agents: [investigator, repairCoordinator]
   });
 
