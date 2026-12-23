@@ -22,7 +22,12 @@ jobs:
           cache-dependency-path: crew/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crew-lcov
+          path: crew/coverage/lcov.info
+          if-no-files-found: error
 
   sonarqube:
     name: SonarQube Cloud Scan
@@ -45,6 +50,11 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "SONAR_TOKEN is not configured; skipping SonarQube Cloud scan."
           fi
+      - uses: actions/download-artifact@v4
+        if: steps.check_sonar.outputs.enabled == 'true'
+        with:
+          name: crew-lcov
+          path: crew/coverage
       - name: Run SonarQube Cloud scan
         if: steps.check_sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v5
